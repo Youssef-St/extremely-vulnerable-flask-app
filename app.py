@@ -7,11 +7,13 @@ from flask_bootstrap import Bootstrap5
 from flask_ckeditor import CKEditor
 from flask_login import LoginManager
 from flask import Flask, render_template, request, redirect
+from flask_wtf.csrf import CSRFProtect  
 from db_seed import setup_db
 from routes import init
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+csrf = CSRFProtect(app)
 app.config["BOOTSTRAP_SERVE_LOCAL"] = True
 app.config["CKEDITOR_SERVE_LOCAL"] = True
 bootstrap = Bootstrap5(app)

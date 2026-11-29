@@ -7,7 +7,9 @@
   </div>
   <div class="row">
     <div class="col">
-      <form method="post" action="/login">
+      {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
+<form method="post" action="/login">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="mb-3">
           <label for="email" class="form-label">
             Email address

@@ -39,7 +39,9 @@ import render_icon %}
             <span class="ms-1">By {{ note.user.email }}</span>
           </div>
           {% if note.user_id == current_user.id or current_user.is_admin %}
-          <form method="post" action="/notes/{{note.id}}/delete">
+          {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
+<form method="post" action="/notes/{{note.id}}/delete">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-primary d-flex align-items-center">
               {{render_icon('trash')}}&nbsp;Delete
             </button>
