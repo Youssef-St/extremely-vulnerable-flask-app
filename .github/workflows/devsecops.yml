@@ -1,0 +1,92 @@
+name: DevSecOps Pipeline
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bandit:
+    name: SAST - Bandit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install bandit
+      - name: Rapport JSON
+        run: bandit -r . -x ./reports -f json -o bandit.json --exit-zero
+      - name: Quality gate (Medium et plus)
+        run: bandit -r . -x ./reports -ll
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bandit-report
+          path: bandit.json
+
+  semgrep:
+    name: SAST - Semgrep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install semgrep
+      - name: Scan Semgrep (échoue si résultat)
+        run: semgrep scan --config auto --json -o semgrep.json --error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semgrep-report
+          path: semgrep.json
+
+  pip-audit:
+    name: SCA - pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - name: Rapport JSON
+        run: pip-audit -r requirements.txt --no-deps --disable-pip -f json -o pip-audit.json || true
+      - name: Quality gate
+        run: pip-audit -r requirements.txt --no-deps --disable-pip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pip-audit-report
+          path: pip-audit.json
+
+  trivy:
+    name: Image - Trivy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build de l'image
+        run: docker build -t evfa:ci .
+      - name: Rapport JSON (HIGH et CRITICAL)
+        run: >
+          docker run --rm
+          -v /var/run/docker.sock:/var/run/docker.sock
+          -v "$PWD:/work"
+          aquasec/trivy image --severity HIGH,CRITICAL
+          --format json -o /work/trivy.json evfa:ci
+      - name: Quality gate (CRITICAL avec correctif)
+        run: >
+          docker run --rm
+          -v /var/run/docker.sock:/var/run/docker.sock
+          aquasec/trivy image --severity CRITICAL
+          --ignore-unfixed --exit-code 1 --quiet evfa:ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-report
+          path: trivy.json
