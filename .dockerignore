@@ -3,3 +3,9 @@
 .github/
 __pycache__/
 database.db
+
+.venv/
+reports/
+.git/
+__pycache__/
+*.tar
