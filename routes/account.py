@@ -1,12 +1,10 @@
-from pickle import dumps, loads
-from base64 import b64encode, b64decode
 import json
+from base64 import b64decode, b64encode
 from uuid import uuid4
 
 from bcrypt import gensalt, hashpw
 from flask_login import login_required, current_user
 from flask import redirect, flash, render_template, request, Response, g, make_response
-from sqlalchemy import text
 
 from app import app
 from models import Session, Note
@@ -26,11 +24,9 @@ def account():
 def search():
     search_param = request.args.get('search', '')
     with Session() as session:
-        session.query(Note)
-
         personal_notes = session.query(Note).filter(
             Note.user_id == current_user.id,
-            text(f"text like '%{search_param}%'")).all()
+            Note.text.like(f"%{search_param}%")).all()
         return render_template(
             'search.html',
             search=search_param,
@@ -56,9 +52,14 @@ def add_image():
     if not form.validate():
         flash(json.dumps(form.errors), 'error')
     else:
+        try:
+            blob = get_base64_image_blob(form.url.data)
+        except (ValueError, OSError):
+            flash('Invalid image URL', 'error')
+            return redirect('/account')
+
         with Session() as session:
-            current_user.profile_image = get_base64_image_blob(
-                form.url.data).encode()
+            current_user.profile_image = blob.encode()
             session.merge(current_user)
             session.commit()
 
@@ -95,35 +96,53 @@ def update_account():
     return redirect('/account')
 
 
+default_preferences = {'mode': 'light'}
+
+
+def encode_preferences(preferences: dict) -> str:
+    return b64encode(json.dumps(preferences).encode()).decode()
+
+
+def decode_preferences(raw: str) -> dict:
+    try:
+        data = json.loads(b64decode(raw))
+    except ValueError:
+        return dict(default_preferences)
+    if not isinstance(data, dict) or data.get('mode') not in ('light', 'dark'):
+        return dict(default_preferences)
+    return {'mode': data['mode']}
+
+
+def set_preferences_cookie(response: Response, preferences: dict) -> None:
+    response.set_cookie('preferences',
+                        encode_preferences(preferences),
+                        secure=True,
+                        httponly=True,
+                        samesite='Lax')
+
+
 @app.route('/darkmode', methods=['POST'])
 def toggle_darkmode():
     response = make_response(redirect('/account'))
 
-    preferences = g.preferences
+    preferences = dict(g.preferences)
     preferences['mode'] = 'light' if preferences['mode'] == 'dark' else 'dark'
 
-    response.set_cookie('preferences', b64encode(dumps(preferences)).decode())
+    set_preferences_cookie(response, preferences)
     return response
-
-
-default_preferences = {'mode': 'light'}
 
 
 @app.before_request
 def before_request():
-    preferences = request.cookies.get('preferences')
-    if preferences is None:
-        preferences = default_preferences
+    raw = request.cookies.get('preferences')
+    if raw is None:
+        g.preferences = dict(default_preferences)
     else:
-        preferences = loads(b64decode(preferences))
-
-    g.preferences = preferences
+        g.preferences = decode_preferences(raw)
 
 
 @app.after_request
 def after_request(response: Response) -> Response:
     if request.cookies.get('preferences') is None:
-        preferences = default_preferences
-        response.set_cookie('preferences',
-                            b64encode(dumps(preferences)).decode())
+        set_preferences_cookie(response, default_preferences)
     return response
