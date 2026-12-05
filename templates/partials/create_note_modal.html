@@ -6,9 +6,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
-<form method="post" action="/notes">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <form method="post" action="/notes">
           <div class="mb-3">
             <label for="title" class="form-label">
               Title
