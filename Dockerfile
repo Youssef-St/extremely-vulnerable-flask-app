@@ -1,17 +1,24 @@
-FROM python:3.13.11-slim-trixie
+FROM python:3.13-alpine AS builder
 
-RUN apt-get clean \
-    && apt-get -y update
+RUN apk upgrade --no-cache \
+    && apk add --no-cache build-base linux-headers
 
-RUN apt-get -y install nginx \
-    && apt-get -y install python3-dev \
-    && apt-get -y install build-essential \
-    && apt-get -y install uwsgi \
-    && apt-get -y install uwsgi-plugin-python3
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
-COPY conf/nginx.conf /etc/nginx
-COPY --chown=www-data:www-data . /srv/flask_app
+
+FROM python:3.13-alpine
+
+RUN apk upgrade --no-cache \
+    && pip uninstall -y pip \
+    && addgroup -S app \
+    && adduser -S -G app app
+
+COPY --from=builder /install /usr/local
+COPY --chown=app:app . /srv/flask_app
 
 WORKDIR /srv/flask_app
-RUN pip install -r requirements.txt --src /usr/local/src
-CMD service nginx start; uwsgi --ini uwsgi.ini
+
+USER app
+EXPOSE 8080
+CMD ["uwsgi", "--ini", "uwsgi.ini"]
