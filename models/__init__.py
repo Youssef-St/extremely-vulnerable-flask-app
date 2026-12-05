@@ -16,4 +16,4 @@ engine: Engine = create_engine(
 
 BaseModel.metadata.create_all(bind=engine)
 
-Session = sessionmaker(bind=engine)  # pylint: disable=invalid-name
+Session = sessionmaker(bind=engine)
