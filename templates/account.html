@@ -8,7 +8,9 @@
   </div>
   <div class="row mb-2">
     <div class="col col-12 col-md-6">
-      <form method="post" action="/account">
+      {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
+<form method="post" action="/account">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="mb-3">
           <label for="email" class="form-label">
             Email address
@@ -59,7 +61,9 @@
   </div>
   <div class="row mb-2">
     <div class="col">
-      <form action="/darkmode" method="post">
+      {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
+<form action="/darkmode" method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-primary d-flex align-items-center">
           {% if g.preferences['mode'] == 'light' %}
           {{render_icon('moon')}}&nbsp;Enable Darkmode {% else %}

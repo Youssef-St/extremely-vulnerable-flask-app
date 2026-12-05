@@ -1,7 +1,7 @@
 from json import dumps
 from sqlite3 import OperationalError
 from typing import Union
-from sqlalchemy.sql import text
+
 
 from flask import render_template, request, redirect, flash
 from bcrypt import gensalt, hashpw
@@ -12,10 +12,8 @@ from forms.registration_form import RegistrationForm
 
 def validate_token(code: str, session: Session) -> Union[str, None]:
     try:
-        result = session.execute(
-            text(f"""
-                SELECT id, code FROM {RegistrationCode.__tablename__} WHERE code = '{code}'
-            """)).first()
+        result = session.query(RegistrationCode).filter(
+            RegistrationCode.code == code).first()
 
         if result is None:
             return None

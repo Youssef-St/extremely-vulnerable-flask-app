@@ -7,7 +7,9 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <form method="post" action="/account/image">
+        {# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
+<form method="post" action="/account/image">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="mb-3">
             <label for="url" class="form-label">
               Image URL
